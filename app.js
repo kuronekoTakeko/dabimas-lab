@@ -3714,21 +3714,54 @@ function production165Model(rows){
  }
  return model;
 }
+// v168: reverse dependency scheduling. One stage is a relative readiness
+// window, not a calendar year or a prediction of selection time.
+function production168Schedule(model){
+ const n=model.length, by=new Map(model.map(r=>[r.no,r]));
+ if(!n||by.size!==n||model.some((r,i)=>r.no!==i+1||!r.valid||[r.s,r.m].some(d=>d&&(!by.has(d)||d>=r.no))))return null;
+ const depth=new Map([[n,0]]);
+ for(const r of [...model].reverse())if(depth.has(r.no))for(const d of [r.s,r.m])if(d)depth.set(d,Math.max(depth.get(d)??0,depth.get(r.no)+1));
+ if(depth.size!==n)return null;
+ const branch=new Map();
+ const mark=(id,b)=>{if(!id)return;const old=branch.get(id);if(old===b||old==='共通')return;branch.set(id,old&&old!==b?'共通':b);const r=by.get(id);mark(r.s,b);mark(r.m,b);};
+ mark(by.get(n).s,'締め種側');mark(by.get(n).m,'締め肌側');branch.set(n,'最終交配');
+ // Delay the entire maternal branch behind paternal selection, but never
+ // reorder a dependency after its consumer. Shared ancestors stay early.
+ const priority=r=>branch.get(r.no)==='締め肌側'?1:0;
+ const pending=[...model],ordered=[],used=new Set();
+ while(pending.length){const ready=pending.filter(r=>[r.s,r.m].every(d=>!d||used.has(d)));
+  if(!ready.length)return null;
+  ready.sort((a,b)=>priority(a)-priority(b)||depth.get(b.no)-depth.get(a.no)||Number(a.sex==='牝')-Number(b.sex==='牝')||a.no-b.no);
+  const r=ready[0];ordered.push(r);used.add(r.no);pending.splice(pending.indexOf(r),1);
+ }
+ const ids=new Map(ordered.map((r,i)=>[r.no,i+1]));
+ return ordered.map(r=>({...r,originalNo:r.no,no:ids.get(r.no),s:ids.get(r.s)||0,m:ids.get(r.m)||0,level:Math.max(...depth.values())-depth.get(r.no),branch:branch.get(r.no)}));
+}
 function production165Html(plan,view='saved'){
- const rows=production165Model(production165Rows(plan));if(!rows.length)return '';
+ const original=production165Model(production165Rows(plan));if(!original.length)return '';
+ const scheduled=production168Schedule(original),rows=scheduled||original;
+ const unfinishedSire=rows.some(r=>['締め種側','共通'].includes(r.branch)&&!r.done&&!r.reused);
+ const next=scheduled?rows.find(r=>!r.done&&!r.reused&&(!unfinishedSire||r.branch!=='締め肌側')&&[r.s,r.m].every(d=>!d||rows[d-1].done||rows[d-1].reused)):null;
  const num=n=>n<=20?String.fromCodePoint(0x245f+n):'('+n+')';
  const parent=(r,side)=>{const ref=side==='s'?r.s:r.m,id=side==='s'?r.sire:r.mare;return ref?`${num(ref)}の産駒${id?'':'（未連結）'}`:id||'未指定';};
  const result=r=>r.no===rows.length?'最終産駒':r.reused?`${num(r.no)}の産駒（再利用：${r.output}）`:`${num(r.no)}の産駒（${r.sex}）`;
  const status=r=>!r.valid?'要確認・未連結':r.reused?'実馬再利用・新規生産不要':r.done?'完了（手動記録）':r.mode==='real'?'実馬登録済み':'未生産・仮設計';
  const sexClass=r=>r.sex==='牡'?'p165-male':r.sex==='牝'?'p165-female':'p165-any';
- const list=`<ol class="p165-list">${rows.map(r=>`<li class="${sexClass(r)}"><b>${num(r.no)} <span class="p165-sire">${esc(parent(r,'s'))}</span> × <span class="p165-mare">${esc(parent(r,'m'))}</span> → ${esc(result(r))}</b><small>${esc(r.label)}｜${esc(status(r))}${r.wanted?'｜希望因子：'+esc(r.wanted):''}</small>${r.reused?'':(!r.valid?'<small>親馬・産駒の登録を確認してください。</small>':'')}</li>`).join('')}</ol>`;
- const counts=new Map(),nodes=rows.map(r=>{const row=counts.get(r.level)||0;counts.set(r.level,row+1);return {...r,x:16+r.level*292,y:16+row*158};});
- const width=32+(Math.max(...nodes.map(n=>n.level))+1)*292,height=32+Math.max(...counts.values())*158;
- const links=nodes.flatMap(n=>[['s',n.s],['m',n.m]].filter(x=>x[1]>0&&x[1]<n.no).map(([side,ref])=>{const a=nodes[ref-1],x=a.x+258,y=a.y+113,tx=n.x,ty=n.y+(side==='s'?47:76),mid=(x+tx)/2;return `<path d="M${x} ${y} H${mid} V${ty} H${tx}" fill="none" stroke="${side==='s'?'#2764a5':'#b04470'}" stroke-width="2" marker-end="url(#${side==='s'?'p165a':'p165b'}${esc(view)}${esc(plan.id)})"/>`; })).join('');
+ const list=`<ol class="p165-list">${rows.map(r=>`<li class="${sexClass(r)}"><b>${num(r.no)} <span class="p165-sire">${esc(parent(r,'s'))}</span> × <span class="p165-mare">${esc(parent(r,'m'))}</span> → ${esc(result(r))}</b><small>${esc(r.branch?r.branch+'｜':'')}${esc(r.label)}｜${esc(status(r))}${r.wanted?'｜希望因子：'+esc(r.wanted):''}</small>${r.reused?'':(!r.valid?'<small>親馬・産駒の登録を確認してください。</small>':'')}</li>`).join('')}</ol>`;
+ // Reverse-depth columns keep ordinary tree edges between adjacent columns.
+ // Allocate a separate row to each branch, with explicit shared rows.
+ const groups=scheduled?['締め種側','共通','締め肌側','最終交配']:[''];
+ const counts=new Map(),base=new Map();let total=0;
+ for(const g of groups){const subset=rows.filter(r=>(r.branch||'')===g);if(!subset.length)continue;const c=new Map();for(const r of subset)c.set(r.level,(c.get(r.level)||0)+1);base.set(g,total);total+=Math.max(...c.values());}
+ const nodes=rows.map(r=>{const g=r.branch||'',k=g+':'+r.level,i=counts.get(k)||0;counts.set(k,i+1);return {...r,x:16+r.level*320,y:36+(base.get(g)+i)*164};});
+ const width=32+Math.max(...nodes.map(n=>n.level))*320+258,height=48+total*164;
+ let track=0;
+ const links=nodes.flatMap(n=>[['s',n.s],['m',n.m]].filter(x=>x[1]>0&&x[1]<n.no).map(([side,ref])=>{const a=nodes[ref-1],x=a.x+258,y=a.y+113,tx=n.x,ty=n.y+(side==='s'?47:76),mid=x+12+(side==='s'?0:12);let d=`M${x} ${y} H${mid} V${ty} H${tx}`;if(n.level-a.level>1){const lane=height+12+track++*12;d=`M${x} ${y} H${mid} V${lane} H${tx-12} V${ty} H${tx}`;}return `<path d="${d}" fill="none" stroke="${side==='s'?'#2764a5':'#b04470'}" stroke-width="2" marker-end="url(#${side==='s'?'p165a':'p165b'}${esc(view)}${esc(plan.id)})"/>`; })).join('');
+ const chartHeight=height+track*12+16;
  // IDs are scoped to a chart; two views never need to share a marker.
- const chart=`<div class="p165-scroll" tabindex="0" aria-label="横にスクロールできる配合チャート"><div class="p165-chart" style="width:${width}px;height:${height}px"><svg aria-hidden="true" width="${width}" height="${height}"><defs>${[['a','#2764a5'],['b','#b04470']].map(([a,c])=>`<marker id="p165${a}${esc(view)}${esc(plan.id)}" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="${c}"/></marker>`).join('')}</defs>${links}</svg>${nodes.map(r=>`<article class="p165-node ${sexClass(r)}" style="left:${r.x}px;top:${r.y}px"><strong>${num(r.no)} ${esc(r.label)}</strong><div class="p165-sire">父：${esc(parent(r,'s'))}</div><div class="p165-mare">母：${esc(parent(r,'m'))}</div><div class="p165-output">→ ${esc(result(r))}</div><small>${esc(status(r))}</small></article>`).join('')}</div></div>`;
+ const chart=`<div class="p165-scroll" tabindex="0" aria-label="横にスクロールできる配合チャート"><div class="p165-chart" style="width:${width}px;height:${chartHeight}px"><svg aria-hidden="true" width="${width}" height="${chartHeight}"><defs>${[['a','#2764a5'],['b','#b04470']].map(([a,c])=>`<marker id="p165${a}${esc(view)}${esc(plan.id)}" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="${c}"/></marker>`).join('')}</defs>${links}</svg>${nodes.map(r=>`<article class="p165-node ${sexClass(r)}" style="left:${r.x}px;top:${r.y}px"><strong>${num(r.no)} ${esc(r.branch?r.branch+'・':'')}${esc(r.label)}</strong><div class="p165-sire">父：${esc(parent(r,'s'))}</div><div class="p165-mare">母：${esc(parent(r,'m'))}</div><div class="p165-output">→ ${esc(result(r))}</div><small>${esc(status(r))}</small></article>`).join('')}</div></div>`;
  const detail=`<div class="p165-scroll"><table class="detailtbl"><thead><tr><th>順番</th><th>父</th><th>母</th><th>産駒</th><th>状態・希望因子</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${num(r.no)} ${esc(r.label)}</td><td>${esc(parent(r,'s'))}${r.s&&r.sire?'<small> '+esc(r.sire)+'</small>':''}</td><td>${esc(parent(r,'m'))}${r.m&&r.mare?'<small> '+esc(r.mare)+'</small>':''}</td><td>${esc(result(r))}${r.output?'<small> '+esc(r.output)+'</small>':''}</td><td>${esc(status(r))}${r.wanted?'／'+esc(r.wanted):''}</td></tr>`).join('')}</tbody></table></div>`;
- return `<section class="p165-flow"><h3>生産ガイド｜番号付き配合チャート</h3><p>全${rows.length}枠（再利用${rows.filter(r=>r.reused).length}枠）。番号は準備を含む生産順です。父馬名＝青、母馬名＝桃。工程の枠線は産駒の性別（牡＝青、牝＝赤、不問＝灰）。番号が付いた産駒を後の工程で使います。</p>${rows.some(r=>!r.valid)?'<p class="notice warn">未連結の工程があります。詳細工程で確認してから生産してください。</p>':''}<details open><summary>表示A：番号順の生産リスト</summary>${list}</details><details open><summary>表示B：つながりが分かるチャート（横スクロール）</summary>${chart}</details><details><summary>表示C：父母・登録名・希望因子の詳細表</summary>${detail}</details><p class="muted">ゲーム内の至高成立・産駒能力は未確認。希望因子は研究上の目標です。既存の工程番号や保存データは変更しません。</p></section>`;
+ return `<section class="p165-flow"><h3>生産ガイド｜番号付き配合チャート</h3><p>全${rows.length}枠（再利用${rows.filter(r=>r.reused).length}枠）。番号は準備を含む推奨生産順です。父馬名＝青、母馬名＝桃。工程の枠線は産駒の性別（牡＝青、牝＝赤、不問＝灰）。番号が付いた産駒を後の工程で使います。</p>${scheduled?`<div class="notice"><b>締め種側を先行し、締め肌側は後から準備</b><br>牡馬は必要因子を確認してから次工程へ。牝馬は能力厳選と繁殖可能期間を確認。締め種の厳選が長引く場合は締め肌の生産を遅らせてください。独立工程は並行可能です。実年数・馬齢は未管理です。${next?'<br>次の推奨工程（完了記録基準）：'+num(next.no)+' '+esc(next.label):''}</div>`:'<p class="notice warn">推奨順を計算できないため登録順を表示します。</p>'}${rows.some(r=>!r.valid)?'<p class="notice warn">未連結の工程があります。詳細工程で確認してから生産してください。</p>':''}<details open><summary>表示A：番号順の生産リスト</summary>${list}</details><details open><summary>表示B：つながりが分かるチャート（横スクロール）</summary>${chart}</details><details><summary>表示C：父母・登録名・希望因子の詳細表</summary>${detail}</details><p class="muted">ゲーム内の至高成立・産駒能力は未確認。希望因子は研究上の目標です。既存の工程番号や保存データは変更しません。</p></section>`;
 }
 
 function auto21Flow(plan){

@@ -1133,12 +1133,12 @@ ${p.hard23?`<details class="prod-optional"><summary>本気型の事前仕込み�
 <div id="homePlanInline">${renderLinkedHomebreds(p)}</div>
 <h3 class="heading">生産フローの確認・進捗記録（合計${mild69FlowCount(p)}工程${mild69PrepStages(p).length?`：準備${mild69PrepStages(p).length}＋基幹${(p.steps||[]).length}`:""}）</h3>
 <p class="muted">工程を開くと、配合内容・必要な性別・希望因子・実測結果・SP/STの採用ラインを編集できます。生産前チェックに未確認が残る間は仮プランです。</p>
-${production165Html(p)}<div class="research167">${mild135FirstCheckHtml(p)}${mild137FactorHtml(p)}${mild152FactorAuditHtml(p)}${mild115HandoffHtml(p)}${mild116FlowHtml(p)}${mild117RealismHtml(p)}${mild118RealdataHtml(p)}${mild123EvidenceHtml(p)}${mild124LiveHtml(p)}${mild125DecisionHtml(p)}${mild104Html(p)}${mild98StageHtml(p)}${mild97ReadinessHtml(p)}${mild81ExecutionHtml(p)}${mild82GameLogHtml(p)}${mild80ProductionDemand(p)}${mild72ScheduleHtml(p)}${mild76CoreReuseHtml(p)}${mild79CacheHtml(p)}${mild84GateHtml(p)}${mild85ExtraHtml(p)}${mild131Final31Html(p)}${mild132StepEvidenceHtml(p)}${mild133DiagnosticsHtml(p)}${mild134CommonHtml(p)}${mild127ShortlistHtml(p)}${mild87GlobalHtml(p)}${mild108CompareHtml(p)}${mild94ReleaseHtml(p)}${mild95SiblingHtml(p)}${mild96VariantHtml(p)}${mild93AuditHtml(p)}${mild88CoverageHtml(p)}${mild89CoverageHtml(p)}${mild107NitroHtml(p)}${mild78EvidenceHtml(p)}${mild77TopologyHtml(p)}
+${production165Html(p)}${production169Html(p)}<div class="research167">${mild135FirstCheckHtml(p)}${mild137FactorHtml(p)}${mild152FactorAuditHtml(p)}${mild115HandoffHtml(p)}${mild116FlowHtml(p)}${mild117RealismHtml(p)}${mild118RealdataHtml(p)}${mild123EvidenceHtml(p)}${mild124LiveHtml(p)}${mild125DecisionHtml(p)}${mild104Html(p)}${mild98StageHtml(p)}${mild97ReadinessHtml(p)}${mild81ExecutionHtml(p)}${mild82GameLogHtml(p)}${mild80ProductionDemand(p)}${mild72ScheduleHtml(p)}${mild76CoreReuseHtml(p)}${mild79CacheHtml(p)}${mild84GateHtml(p)}${mild85ExtraHtml(p)}${mild131Final31Html(p)}${mild132StepEvidenceHtml(p)}${mild133DiagnosticsHtml(p)}${mild134CommonHtml(p)}${mild127ShortlistHtml(p)}${mild87GlobalHtml(p)}${mild108CompareHtml(p)}${mild94ReleaseHtml(p)}${mild95SiblingHtml(p)}${mild96VariantHtml(p)}${mild93AuditHtml(p)}${mild88CoverageHtml(p)}${mild89CoverageHtml(p)}${mild107NitroHtml(p)}${mild78EvidenceHtml(p)}${mild77TopologyHtml(p)}
 </div><div id="planStepEditor">${mild69PrepEditor(p)}${(p.steps||[]).map((s,i)=>renderPlanStep(s,i,(p.steps||[]).length,p)).join('')}</div>
 
 <details class="prod-optional normal167-log"><summary>ゲームで生産後：ゲノム・成立確認</summary><div id="productionGuide13"></div></details>
 <p class="muted" id="planSaveStatus">最終保存：${esc(dateJP(p.updatedAt))}</p>`;
-el.querySelector('#closePlanEditor').onclick=closeEditor;if(el.querySelector('#routeAuditor'))setupRouteAuditPanel(el,p);setupPairEditor(el,p);setupChainPlanner09(el,p);setupOptimizer10(el,p);setupPrep17(el,p);setupProductionGuide13(el,p);setupMild82GameLog(el,p);const link=el.querySelector('#linkHomebred');if(link)link.onclick=()=>{switchTab('homebreds');$('homePlan').value=p.id;refreshHomeSteps();};const gen=el.querySelector('#generateRoute');if(gen)gen.onclick=()=>createDraftRoute(p,{g3:el.querySelector('#routeGen3').value,g4:el.querySelector('#routeGen4').value,g5:el.querySelector('#routeGen5').value});
+setupProduction169(el,p);el.querySelector('#closePlanEditor').onclick=closeEditor;if(el.querySelector('#routeAuditor'))setupRouteAuditPanel(el,p);setupPairEditor(el,p);setupChainPlanner09(el,p);setupOptimizer10(el,p);setupPrep17(el,p);setupProductionGuide13(el,p);setupMild82GameLog(el,p);const link=el.querySelector('#linkHomebred');if(link)link.onclick=()=>{switchTab('homebreds');$('homePlan').value=p.id;refreshHomeSteps();};const gen=el.querySelector('#generateRoute');if(gen)gen.onclick=()=>createDraftRoute(p,{g3:el.querySelector('#routeGen3').value,g4:el.querySelector('#routeGen4').value,g5:el.querySelector('#routeGen5').value});
 if(el.querySelector('#addPlanStep'))el.querySelector('#addPlanStep').onclick=()=>{p.steps.push({uid:uid(),title:`工程${p.steps.length+1}`,cross:'',sex:'',minSP:'',minST:'',result:'',note:'',done:false});touchPlan(p);showPlanEditor(p.id);};
 if(el.querySelector('#savePlanNow'))el.querySelector('#savePlanNow').onclick=()=>{touchPlan(p);alert('配合プランを保存しました。');};
 const m135=el.querySelector('[data-m135-download]');if(m135)m135.onclick=()=>{
@@ -3764,6 +3764,36 @@ function production165Html(plan,view='saved'){
  return `<section class="p165-flow"><h3>生産ガイド｜番号付き配合チャート</h3><p>全${rows.length}枠（再利用${rows.filter(r=>r.reused).length}枠）。番号は準備を含む推奨生産順です。父馬名＝青、母馬名＝桃。工程の枠線は産駒の性別（牡＝青、牝＝赤、不問＝灰）。番号が付いた産駒を後の工程で使います。</p>${scheduled?`<div class="notice"><b>締め種側を先行し、締め肌側は後から準備</b><br>牡馬は必要因子を確認してから次工程へ。牝馬は能力厳選と繁殖可能期間を確認。締め種の厳選が長引く場合は締め肌の生産を遅らせてください。独立工程は並行可能です。実年数・馬齢は未管理です。${next?'<br>次の推奨工程（完了記録基準）：'+num(next.no)+' '+esc(next.label):''}</div>`:'<p class="notice warn">推奨順を計算できないため登録順を表示します。</p>'}${rows.some(r=>!r.valid)?'<p class="notice warn">未連結の工程があります。詳細工程で確認してから生産してください。</p>':''}<details open><summary>表示A：番号順の生産リスト</summary>${list}</details><details open><summary>表示B：つながりが分かるチャート（横スクロール）</summary>${chart}</details><details><summary>表示C：父母・登録名・希望因子の詳細表</summary>${detail}</details><p class="muted">ゲーム内の至高成立・産駒能力は未確認。希望因子は研究上の目標です。既存の工程番号や保存データは変更しません。</p></section>`;
 }
 
+// v169: records belong to a stable plan stage, not its display number.
+function production169Rows(p){const a=production165Model(production165Rows(p));return production168Schedule(a)||a;}
+function production169Key(r){return JSON.stringify([r.label,r.output,r.sire,r.mare]);}
+function production169Html(p){
+ const rows=production169Rows(p);if(!rows.length)return '';
+ return `<section class="p165-flow" id="production169"><h3>生産馬・能力厳選（試用版）</h3><p class="muted">工程ごとに複数頭を登録。推定は研究上の参考範囲。採用は手動で複数選択できます。</p><label>生産工程<select class="plan-input" id="p169Stage">${rows.map(r=>`<option value="${r.no}">${r.no}｜${esc(r.branch||'')} ${esc(r.label)}（${esc(r.sex)}）</option>`).join('')}</select></label><div id="p169Body"></div><button class="btn grey small" id="p169Export">生産研究JSONを出力</button> <a href="https://takana666.github.io/DBMS_SPST_checker/" target="_blank" rel="noopener noreferrer">外部SP/STチェッカー</a></section>`;
+}
+function setupProduction169(el,p){
+ const root=el.querySelector('#production169');if(!root)return;
+ const rows=production169Rows(p),api=window.DabimasProduction169,stage=root.querySelector('#p169Stage'),body=root.querySelector('#p169Body');if(!api)return;
+ const all=()=>Array.isArray(p.production169?.horses)?p.production169.horses:[];
+ const list=r=>all().filter(h=>h.stageKey===production169Key(r));
+ const opts=(values,value)=>['',...values].map(v=>`<option value="${esc(v)}" ${String(value??'')===String(v)?'selected':''}>${esc(v||'未確認')}</option>`).join('');
+ const select=(label,k,values,h)=>`<label>${label}<select class="plan-input" name="${k}">${opts(values,h[k])}</select></label>`;
+ const input=(label,k,h,type='text')=>`<label>${label}<input class="plan-input" name="${k}" type="${type}" ${type==='number'?'min="0" step="1"':''} value="${esc(h[k]??'')}"></label>`;
+ const range=r=>!r?'未判定':r[0]+'～'+(r[1]??'上限不明');
+ const parents=(r,side,h)=>{const ref=side==='s'?r.s:r.m,k=side==='s'?'actualSire':'actualMare',sex=side==='s'?'牡':'牝',id=side==='s'?r.sire:r.mare;if(!ref)return `<label>${sex==='牡'?'実父':'実母'}：${esc(id)}</label>`;const candidates=list(rows[ref-1]).filter(x=>x.sex===sex&&(x.status==='採用'||x.id===h[k]));return `<label>${sex==='牡'?'実父':'実母'}（${ref}工程）<select class="plan-input" name="${k}"><option value="">未確認</option>${candidates.map(x=>`<option value="${esc(x.id)}" ${h[k]===x.id?'selected':''}>${esc(x.name)}${x.status!=='採用'?'（採用外）':''}</option>`).join('')}</select></label>`;};
+ let editing=null;
+ function draw(){const r=rows[Number(stage.value)-1]||rows[0],records=list(r),rank=api.rank(records,p.goal,r.sex),best=rank[0];
+ body.innerHTML=`<p><b>${esc(r.sire)} × ${esc(r.mare)}</b> → ${esc(r.sex)}<br>登録${records.length}頭・採用${records.filter(h=>h.status==='採用').length}頭${r.wanted?'｜希望因子：'+esc(r.wanted):''}</p>${best?`<p class="notice">参考推奨（推定下限・能力のみ）：${esc(best.h.name)}。希望因子や繁殖寿命は別途確認してください。</p>`:''}<div class="p165-scroll"><table class="detailtbl"><thead><tr><th>馬名</th><th>SP推定</th><th>ST推定</th><th>採用状況</th><th></th></tr></thead><tbody>${records.map(h=>{const e=api.estimate(h);return `<tr><td>${esc(h.name)} ${esc(h.sex)}</td><td>${esc(e.issues.length?'条件矛盾':range(e.sp))}</td><td>${esc(e.issues.length?'条件矛盾':range(e.st))}</td><td>${esc(h.status)}</td><td><button class="btn grey small" data-p169-edit="${esc(h.id)}">編集</button></td></tr>`}).join('')}</tbody></table></div><button class="btn small" id="p169Add">＋ 生産馬を登録</button><div id="p169Form"></div>`;
+ body.querySelector('#p169Add').onclick=()=>form({id:uid(),stageKey:production169Key(r),sex:r.sex==='不問'?'':r.sex,status:'保留'},r);
+ body.querySelectorAll('[data-p169-edit]').forEach(b=>b.onclick=()=>form(records.find(h=>h.id===b.dataset.p169Edit),r));}
+ function form(h,r){if(!h)return;editing=h.id;const target=body.querySelector('#p169Form'),e=api.estimate(h),ranks=['A','B','C','D','E'];
+ target.innerHTML=`<form class="card" id="p169EditForm"><h4>${esc(h.name||'新規生産馬')}</h4><div class="plan-fields">${input('馬名','name',h)}${select('性別','sex',['牡','牝'],h)}${parents(r,'s',h)}${parents(r,'m',h)}${input('生産年（任意）','birthYear',h,'number')}${select('採用状況','status',['保留','採用','見送り'],h)}${input('実因子（任意）','factors',h)}${select('上段A','upperA',['計り知れない素質を感じます','スピードタイプの素晴らしい馬ですね','スタミナタイプの素晴らしい馬ですね','これは凄い素質の馬ですね','その他'],h)}${select('上段B','upperB',['この御方は馬神様の化身かもしれません','常識では測れないような馬ですね','数多くの馬をみてきましたが時代を築くこと間違いないです','海外でも活躍して時代を代表する馬になるかもしれません','将来は海外も視野に入れたほうが良いでしょう','その他'],h)}${select('中段タイプ','type',['speed','stamina','balance','other'],h)}${select('解析SP','spRank',ranks,h)}${select('解析ST','stRank',ranks,h)}${select('メモリ','memory',['1','2','3','4','5','6'],h)}${select('入厩SPランク','spInitialRank',ranks,h)}${select('入厩STランク','stInitialRank',ranks,h)}${select('下段コメント','lower',['スピードでこの馬が','既にG1で勝ち負け','G1現実的','G1にも手が届く（G1距離次第）','G1相手次第','距離次第','スタミナいまひとつ','スピードスタミナいまひとつ','スピードいまひとつ','今の馬のスピード','まあG1','スタ要求','スピ欠け','その他'],h)}${input('SP初期値（実測）','spInitialMeasured',h,'number')}${input('ST初期値（実測）','stInitialMeasured',h,'number')}${input('外部チェッカーSP範囲','externalSP',h)}${input('外部チェッカーST範囲','externalST',h)}<label class="wide">調教本数・コメント変化・その他メモ<textarea class="plan-textarea" name="notes">${esc(h.notes||'')}</textarea></label></div><p class="muted">初期値は入厩直後の値を入力。下段コメント・調教メモは記録のみ。外部結果は独立記録です。</p><p id="p169Estimate"></p><div class="btnrow"><button class="btn" type="submit">個体記録を保存</button><button class="btn grey" type="button" id="p169Cancel">閉じる</button></div></form>`;
+ const f=target.querySelector('form'),data=()=>({...h,...Object.fromEntries(new FormData(f))});const refresh=()=>{const v=api.estimate(data());target.querySelector('#p169Estimate').textContent=v.issues.length?'要確認：'+v.issues.join('／'):'推定SP '+range(v.sp)+' ／ ST '+range(v.st)+'｜'+v.rules.join('／');};f.oninput=refresh;refresh();target.querySelector('#p169Cancel').onclick=()=>{editing=null;target.innerHTML='';};
+ f.onsubmit=ev=>{ev.preventDefault();const v=data();v.name=v.name.trim();if(!v.name||!['牡','牝'].includes(v.sex)){alert('馬名と性別を入力してください。');return;}if(v.status==='採用'&&r.sex!=='不問'&&r.sex!==v.sex){alert('工程に必要な性別と異なります。');return;}v.updatedAt=nowISO();v.estimate=api.estimate(v);const old=p.production169,oldAt=p.updatedAt;const next=all().filter(x=>x.id!==v.id);next.push(v);p.production169={version:169,horses:next};p.updatedAt=nowISO();if(!persist()){if(old===undefined)delete p.production169;else p.production169=old;p.updatedAt=oldAt;alert('保存失敗。変更を取り消しました。');return;}editing=null;draw();};
+ }
+ stage.onchange=()=>{editing=null;draw();};root.querySelector('#p169Export').onclick=()=>dl('dabimas_生産研究_'+p.id+'.json',{version:169,plan:p,stages:rows,observations:all().map(h=>({...h,estimate:api.estimate(h)}))});draw();
+}
+
 function auto21Flow(plan){
  let lines=[];
  for(const step of plan.hard23?.preparations||[]){
@@ -5188,6 +5218,23 @@ function auto21Create(){
    saved.mild98=stageAudit;
   }
   const errors=[];
+  if(mode==='mild'&&mildRollback&&document.body?.classList?.contains('normal167')){
+   const html=auto21Result(saved,pedigree,goal,mode,parents).replace('作成済み｜','設計結果（未保存）｜').replace('研究上の推奨案・自動保存済み。','研究上の推奨案・未保存。').replace('保存プランを開き、工程と採用ラインを編集','この配合で保存・生産開始');
+   const stagedPlans=state.plans,stagedHorses=state.homebreds;
+   state.plans=mildRollback.plans;state.homebreds=mildRollback.homebreds;
+   const baseline=JSON.stringify(state),masterBaseline=master;
+   out.innerHTML=html;
+   const btn=out.querySelector('#auto21OpenPlan');
+   btn.onclick=()=>{
+    if(JSON.stringify(state)!==baseline||master!==masterBaseline){out.innerHTML='<p class="notice warn">設計後にデータが変更されました。再設計してください。</p>';return;}
+    state.plans=stagedPlans;state.homebreds=stagedHorses;
+    if(!persist()){state.plans=mildRollback.plans;state.homebreds=mildRollback.homebreds;alert('保存に失敗しました。既存データを維持しました。');return;}
+    btn.disabled=true;auto21LastPlanId=saved.id;renderSavedPlans();switchTab('library');showPlanEditor(saved.id);
+   };
+   btn.insertAdjacentHTML('afterend',' <button class="btn grey" type="button" id="p169Discard">破棄</button>');
+   out.querySelector('#p169Discard').onclick=()=>{out.innerHTML='<p class="muted">設計結果を破棄しました。保存データは変更していません。</p>';};
+   return;
+  }
   if(mode==='mild'&&!persist()){
    if(mildRollback){state.plans=mildRollback.plans;state.homebreds=mildRollback.homebreds;}
    out.innerHTML='<div class="notice warn">保存に失敗したため、新規のマイルド配合プランと仮馬を取り消しました。既存の保存データは変更していません。</div>';

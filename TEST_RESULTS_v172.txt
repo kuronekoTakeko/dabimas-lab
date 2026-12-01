@@ -1,0 +1,20 @@
+ダビマス配合研究所 v172 2026-12-01｜テスト結果
+ベース：同梱のv171 Project Handover ZIP から展開した現行ソース
+変更：app.js、index.html、sw.js、research-hard-audit-v172.js
+追加：tests/v172-hard-audit.test.cjs、tests/v172-hard-browser.py、README_v172.txt、RESEARCH_NOTES_v172.md
+
+PASS - node --check app.js / research-hard-audit-v172.js / research-production-v169.js / sw.js
+PASS - node tests/v172-hard-audit.test.cjs：最終31祖先パスの一意性、記録因子位置、未知枠非比較、工程削減/増加と独立クロス候補のPareto
+PASS - node tests/v169-production.test.cjs、node tests/v171-checker.test.cjs
+PASS - python tests/v171-browser.py：PC 1280px/スマホ幅390px・スピスタ比較・保存領域不変・JSエラーなし
+PASS - DABIMAS_TEST_JSON=＜旧実所持JSON＞ python tests/v172-hard-browser.py：旧11/26実データを隔離Chromiumで投入。既存本気型プランから18工程2案の新規保存・各18馬レコード（補助X牡含む）、31枠再計算、依存関係チェック、仮名祖先残存なし、v172監査UI表示、2案連続保存に成功。旧19工程1案は「通常工程5：血統不完全/矛盾」で試算を止めた（個人データ不変更）。これはゲーム内成立試験ではない。
+
+PASS - DABIMAS_TEST_JSON=＜旧実所持JSON＞ python tests/v172-mild-browser.py：旧保存マイルド50案のうち、基礎血統一次検証OKの1案で母側1代仕込み10工程を新規保存。仮馬10頭、仕込み牝馬の性別、31枠、親子依存関係、JavaScriptエラーなしを確認。旧プランに見られた祖先矛盾6案は未修復・未変更。これはマイルド全候補の回帰証明ではない。
+
+Node旧回帰テスト一括：116件中56 PASS / 60 FAIL。
+同じツール・条件でv171原本を独立展開して比較：115件中55 PASS / 60 FAIL。共通115件の「v171 PASS→v172 FAIL」は0件。v172追加単体テスト1件PASS。多くの旧テストは旧版アセットの固定バージョン文字列や旧実装を期待しており、更新に追随していない（現行機能の動作不良を即意味しない）。ほかに参照ファイル不足の旧テストあり。すべての60件を個別修復したとは主張しない。
+旧 tests/v168-browser.py：両版とも Locator strict mode（.p165-flowが2要素）で失敗。v172で新規発生した事象ではない。
+
+未実施：本気型の実所持全組合せ1800試算×全基礎家系の実時間比較、全PDF記載理論のゲーム内再現、端末実機更新、スマホ移行JSON復元の修復、公開マスター新規差分、BC実走/ゲノム能力検証、全ブラウザ・全旧テストの修復。
+
+データ：検証用個人JSONはGitHub更新用ZIP／フルソースZIPに含めない。ユーザー既存ファイルは変更していない。更新前に端末移行JSONのバックアップ必須。

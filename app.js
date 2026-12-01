@@ -369,6 +369,10 @@ function renderHard23Panel(p){
  return `<section class="card"><h3>v${h.version===24?'2.4':'2.3'}｜可変${h.stages}工程の生産フロー</h3>
   <p class="muted">最初に以下の仕込み${items.length}工程を上から実施し、その後に既存の通常9工程を順に実施します。仕込み牝馬・種牡馬は未生産の仮馬です。<b>保存済みの産駒リンクは自動的に実馬扱いしません。</b></p>
   <p class="muted">研究用評価${esc(h.metrics?.score??'未計算')}／独立クロス候補${esc(h.independentCount||0)}組／判明クロス因子${esc(h.crossFactors||0)}個。${h.searchLimited?'探索上限に到達。':''}ゲーム内成立・SP/ST・ニトロは未確認。</p>
+  ${h.audit172?.candidates?.length?`<details class="prod-optional"><summary>v172｜本気型の比較候補・根拠監査（${h.audit172.candidates.length}案）</summary>
+  <p class="muted">${esc(h.audit172.caveat)} 有効クロス・配合理論・能力のゲーム内確認は別です。比較対象は今回の同一基礎構成に限られます。</p>
+  ${h.audit172.candidates.map((c,i)=>`<p class="muted"><b>比較${i+1}：</b>${c.stages}工程／独立候補 ${c.independent}／クロス因子資料 ${c.crossFactors}／4代 SP系 ${c.sp4}・ST系 ${c.st4}／5代 SP系 ${c.sp5}・ST系 ${c.st5}／因子記録位置 ${c.recordedFactors}/31／因子データなし・実測0区別不能 ${c.noRecordedFactorData}枠。優劣は研究用です。</p>`).join('')}
+  <p class="muted">今回の採用候補には別の異因名セット・母側DDS経路の完全網羅は含まれません。比較資料は採用枝${h.audit172.sampled||0}案の範囲${h.audit172.evidenceLimited?"（記録上限96案）":""}。探索${h.audit172.tested}案${h.audit172.searchLimited?'・上限打切り':''}。</p></details>`:''}
   ${entries||'<p class="muted">追加仕込みはありません。通常9工程だけの採用案です。</p>'}
   <div class="notice warn">${linked<9?`基本9工程の仮馬連結が現在${linked}/9件です。親の変更により血統が更新されている場合は再確認してください。`:'基本9工程は仮馬として連結されています。'}
   工程が増えても血統5代の枠に残らない場合は追加していません。数値の採用基準はウマゲノム等の結果から入力してください。</div></section>`;
@@ -3476,6 +3480,9 @@ function hard23Search(p,goal=p.goal||'balance',budget=1000){
  if(initial.error)return {error:initial.error};
  const pool=hard23Pool(p,goal),bestBySignature=new Map(),dedup=new Set([hard23Signature(empty)]);
  let beam=[initial],best=initial,tested=0,valid=0,pruned=false,depth=0;
+ const auditTrials=[initial]; // v172: read-only Pareto evidence; never controls legacy selection
+ let acceptedAudit172=0;
+ const keepAudit172=t=>{acceptedAudit172++;if(auditTrials.length<96)auditTrials.push(t);};
  // A pair of owned variants is grafted into opposite sides in one search move.
  // All intermediate births stay ordered, and all 31 sire paths are recalculated.
  outer:for(depth=0;depth<4;depth++){
@@ -3495,7 +3502,7 @@ function hard23Search(p,goal=p.goal||'balance',budget=1000){
       const name=key(pair.name);
       const added=trial.cross.crosses.some(x=>key(x.name)===name&&!current.cross.crosses.some(y=>key(y.name)===name));
       if(!added||!hard40Decision(current,trial,goal).adopt)continue;
-      next.push(trial);
+      keepAudit172(trial);next.push(trial);
      }
     }
    }
@@ -3523,7 +3530,7 @@ function hard23Search(p,goal=p.goal||'balance',budget=1000){
    const grafts=hard23Clone(best.grafts);grafts[n].push(sire.id);
    const trial=hard23Trial(p,grafts,goal);if(trial.error)continue;valid++;
    if(!hard40Decision(best,trial,goal).adopt)continue;
-   best=trial;
+   keepAudit172(trial);best=trial;
   }
  }
  // v2.4 also searches the formerly fixed DDS stud branch. Producing the
@@ -3541,7 +3548,7 @@ function hard23Search(p,goal=p.goal||'balance',budget=1000){
    const trial=hard23Trial(p,best.grafts,goal,{sireId:sire.id,mareIds:[mare.id]});
    if(trial.error)continue;valid++;
    if(!hard40Decision(best,trial,goal).adopt)continue;
-   if(!bestX||hard40Decision(bestX,trial,goal).adopt)bestX=trial;
+   keepAudit172(trial);if(!bestX||hard40Decision(bestX,trial,goal).adopt)bestX=trial;
   }
   if(tested>=budget)break;
  }
@@ -3552,11 +3559,14 @@ function hard23Search(p,goal=p.goal||'balance',budget=1000){
    if(tested>=budget){pruned=true;break;}tested++;
    const trial=hard23Trial(p,bestX.grafts,goal,{sireId,mareIds:[first,mare.id]});
    if(trial.error)continue;valid++;
-   if(hard40Decision(bestX,trial,goal).adopt)bestX=trial;
+   if(hard40Decision(bestX,trial,goal).adopt){keepAudit172(trial);bestX=trial;}
   }
   if(hard40Decision(best,bestX,goal).adopt)best=bestX;
  }
- return {best,baseline:initial,tested,valid,pruned,pairTypes:pool.types,eligiblePairs:pool.all,shortlist:pool.shortlist.length,
+ const audit172=window.DabimasHardAudit172?.frontier([...auditTrials,best],goal,6)||null;
+ if(audit172){audit172.sampled=auditTrials.length+1;audit172.acceptedCount=acceptedAudit172;
+  audit172.evidenceLimited=acceptedAudit172>=96;}
+ return {best,baseline:initial,tested,valid,pruned,audit172,pairTypes:pool.types,eligiblePairs:pool.all,shortlist:pool.shortlist.length,
   evaluatedFoundations:1,guarantee:'部分探索・至高成立未確認'};
 }
 function hard23Save(p,t,goal,summary={},options={}){
@@ -3566,15 +3576,18 @@ function hard23Save(p,t,goal,summary={},options={}){
   return {error:'マイルド型では母系1工程のみ追加できます。試算済みの選定種牡馬と工程数を確認してください'};
  const now=nowISO(),copy=JSON.parse(JSON.stringify(p));copy.id=uid();copy.createdAt=now;copy.updatedAt=now;copy.status='構想';copy.goal=goal;
  const extras=t.stages-9,recordIds={},records=[],ch=chain09Data(copy);ch.outputs={};
+ // Full plan ID suffix prevents collisions when crypto.randomUUID is unavailable.
+ const planTag172=String(copy.id).slice(-24);
  copy.title=(p.title||'至高の配合').slice(0,110)+`（${options.mode==='mild'?'母系1代仕込み':'可変'}${t.stages}工程）`;
  copy.hard23={version:24,sourcePlanId:p.id,createdAt:now,mode:options.mode==='mild'?'mild-one-maternal-generation':'bounded-beam+dds',baseMares:{...ch.mares},
   grafts:hard23Clone(t.grafts),xPlan:t.xPlan?{...t.xPlan,mareIds:[...t.xPlan.mareIds]}:null,preparations:[],metrics:{...t.metrics},crossFactors:t.cross.total,
   independentCount:t.cross.independentCount,stages:t.stages,trials:summary.tested||0,shortlist:summary.shortlist||0,
-  searchLimited:!!summary.pruned,confirmedTheory:false};
+  searchLimited:!!summary.pruned,confirmedTheory:false,
+  audit172:summary.audit172?{...summary.audit172,searchLimited:!!summary.pruned,tested:summary.tested||0}:null};
  // All birth dependencies are recorded explicitly; existing user data and plans stay intact.
  for(const n of [1,2,3,4,5,6]){
   for(const [j,r] of (t.prepared[n]||[]).entries()){
-   const name=`v24仕込み${HARD23_BRANCHES[n].label}-${j+1}_${copy.id.slice(0,8)}`,id=homeId(name);
+   const name=`v24仕込み${HARD23_BRANCHES[n].label}-${j+1}_${planTag172}`,id=homeId(name);
    const motherId=recordIds[r.mother.id]||r.mother.id;
    const rec={id,name,sex:'female',mode:'draft',sp:'',st:'',factors:[],lineage:r.sire.lineage||'',lineageAssumed:!!r.sire.lineage,
     fatherId:r.sire.id,motherId,ancestry:r.child.ancestry.map(a=>({...a,factors:[...a.factors]})),
@@ -3587,8 +3600,8 @@ function hard23Save(p,t,goal,summary={},options={}){
   }
  }
  for(const [j,r] of (t.preparedX||[]).entries()){
-  const name=`v24補助X-${j+1}_${copy.id.slice(0,8)}`,id=homeId(name);
-  const rec={id,name,sex,mode:'draft',sp:'',st:'',factors:[],lineage:r.child.lineage||'',lineageAssumed:!!r.child.lineage,
+  const name=`v24補助X-${j+1}_${planTag172}`,id=homeId(name);
+  const rec={id,name,sex:'male',mode:'draft',sp:'',st:'',factors:[],lineage:r.child.lineage||'',lineageAssumed:!!r.child.lineage,
    fatherId:recordIds[r.sire.id]||r.sire.id,motherId:r.mother.id,
    ancestry:r.child.ancestry.map(a=>({...a,factors:[...a.factors]})),planId:copy.id,stepNo:null,createdAt:now,updatedAt:now,
    note:'v2.4補助X父系の仕込み。牡馬として残す。本人因子、SP/ST、ゲーム内成立は未確認。'};
@@ -3598,7 +3611,7 @@ function hard23Save(p,t,goal,summary={},options={}){
   ch.xId=id;copy.routeDraft.xSire=id;copy.routeDraft.xSireSnapshot={id,name,variant:'',factors:[],lineage:rec.lineage,ancestry:rec.ancestry,sex:'male',isHomebred:true};
  }
  for(let n=1;n<=9;n++){
-  const r=t.outputs[n],name=`v24${copy.id.slice(0,8)}-工程${n}仮`,id=homeId(name);
+  const r=t.outputs[n],name=`v24${planTag172}-工程${n}仮`,id=homeId(name);
   const rec={id,name,sex:CHAIN09_DEF[n-1].sex,mode:'draft',sp:'',st:'',factors:[],lineage:r.lineage||'',lineageAssumed:!!r.lineage,
    fatherId:recordIds[r.fatherId]||r.fatherId,motherId:recordIds[r.motherId]||r.motherId,
    ancestry:r.ancestry.map(a=>({...a,factors:[...a.factors]})),planId:copy.id,stepNo:n,createdAt:now,updatedAt:now,
@@ -3608,25 +3621,29 @@ function hard23Save(p,t,goal,summary={},options={}){
  const slots=copy.routeDraft.slots,ms=ch.mares,x=ch.xId;
  const texts=[`${slots.g3} × ${ms[1]} → A1牡`,`A1牡 × ${ms[2]} → A2牡`,`${slots.g4} × ${ms[3]} → B1牡`,`B1牡 × ${ms[4]} → B2牡`,`${slots.g5} × ${ms[5]} → C1牡`,`C1牡 × ${ms[6]} → C2牝`,`${x} × C2牝 → C3牝`,'B2牡 × C3牝 → M牝','A2牡 × M牝 → 公式BC候補'];
  copy.steps=Array.from({length:9},(_,i)=>({...((copy.steps||[])[i]||makeStep('工程'+(i+1),texts[i],'不問','仮設計。ゲーム内成立・能力は未確認')),cross:texts[i],done:false,result:'',minSP:'',minST:'',...(i<5?{wantedFactors:v27FactorGoal(copy)}:{})}));
- copy.note=(copy.note?copy.note+'\n':'')+`【v4.0】工程効率で再評価。5代に残る仕込み${extras}工程＋基本9工程。2因子種牡馬と補助Xの仕込みにも対応。研究用評価${t.metrics.score}。ニトロ・実SP/ST・至高成立未確認。候補枝数を制限した部分探索。追加工程は研究評価の実質改善を要する。`;
+ copy.note=(copy.note?copy.note+'\n':'')+`【v172】実際の保存IDで親子・31枠・指定3頭・生産依存を再検査。\n【v4.0】工程効率で再評価。5代に残る仕込み${extras}工程＋基本9工程。2因子種牡馬と補助Xの仕込みにも対応。研究用評価${t.metrics.score}。ニトロ・実SP/ST・至高成立未確認。候補枝数を制限した部分探索。追加工程は研究評価の実質改善を要する。`;
  copy.autoDesign21={...(copy.autoDesign21||{}),mode:options.mode==='mild'?'mild':'hard',searchStage:options.mode==='mild'?`v5.8 母系1代仕込み・${t.stages}工程（限定探索）`:`v2.4 5代逆算・可変${t.stages}工程（候補数制限あり）`,confirmedTheory:false};
  state.plans.unshift(copy);state.homebreds.push(...records);
- // v94: In the 10-step MILD branch, trial foal names (e.g. __h23_foal_1)
- // must never remain as ancestors of the *saved* foals. Rebuild the nine
- // actual saved links in dependency order, after the extra mare is connected.
- // Otherwise the saved parent and offspring pedigrees disagree even though
- // the exploration trial itself had 31/31 names. All changes remain staged.
- if(options.mode==='mild'){
-  for(let n=1;n<=9;n++){
-   const pair=chain09Parents(copy,n),r=records.find(x=>x.planId===copy.id&&x.stepNo===n);
-   if(!r||!pair.ready||pair.ped?.known!==31||pair.ped?.conflicts?.length){
-    state.plans.shift();state.homebreds.splice(-records.length,records.length);
-    return {error:`工程${n}の保存血統が親馬から再生成できません：${(pair.problems||[]).slice(0,2).join('／')}`};
-   }
-   r.fatherId=pair.sireId;r.motherId=pair.mareId;
-   r.ancestry=pair.ped.rows.map(a=>({path:a.path,horse:a.name,factors:[...(a.factors||[])],line:a.line||'',factorVariant:a.factorVariant||'',parentSystem:a.parentSystem||''}));
+ // v172: Rebuild BOTH hard and mild offspring from the actual saved parent IDs.
+ // Trial placeholders (__h23_foal_*) must never survive as saved lineage.
+ // Stage before persist, and roll back the entire new plan on failed evidence.
+ const rollback172=message=>{state.plans.shift();state.homebreds.splice(-records.length,records.length);return {error:message};};
+ for(let n=1;n<=9;n++){
+  const pair=chain09Parents(copy,n),r=records.find(x=>x.planId===copy.id&&x.stepNo===n);
+  if(!r||!pair.ready||pair.ped?.known!==31||pair.ped?.conflicts?.length||pair.ped?.transmission?.conflicts?.length){
+   return rollback172(`工程${n}の保存血統を親IDから再生成できません：${(pair.problems||[]).slice(0,2).join('／')}`);
   }
+  r.fatherId=pair.sireId;r.motherId=pair.mareId;
+  r.ancestry=pair.ped.rows.map(a=>({path:a.path,horse:a.name,factors:[...(a.factors||[])],line:a.line||'',factorVariant:a.factorVariant||'',parentSystem:a.parentSystem||''}));
+  const link172=chain09Output(copy,n);if(!link172.horse)return rollback172(`工程${n}の保存産駒の親子リンク検証に失敗：${link172.reason||'原因未確認'}`);
  }
+ const checked172=window.DabimasProductionGuard42?.verify(copy,records,state.homebreds.slice(0,-records.length));
+ if(!checked172?.ok)return rollback172(`生産依存関係の検証に失敗：${(checked172?.errors||['検証モジュール未読込']).slice(0,3).join('／')}`);
+ const last172=chain09Parents(copy,9).ped;
+ const at172=new Map((last172?.rows||[]).map(x=>[x.path,x]));
+ if(!last172||last172.known!==31||!
+    [['SSS','g3'],['DSSS','g4'],['DDDSS','g5']].every(([path,slot])=>anchorIdentity92(at172.get(path),routeSnapshotMember(copy.routeDraft?.slots?.[slot],copy),copy.routeDraft?.slots?.[slot]).ok))
+    return rollback172('保存後の最終血統31枠・至高指定3頭を再確認できません');
  if(!persist()){state.plans.shift();state.homebreds.splice(-records.length,records.length);return {error:'端末保存に失敗したため、新規プランと仮馬を取り消しました'};}
  return {id:copy.id};
 }
